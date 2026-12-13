@@ -1,0 +1,1129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skerry Point light</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #0c212e;
+    --panel: #143445;
+    --sea: #1d5266;
+    --foam: #e2ebe6;
+    --brass: #f2b84b;
+    --signal: #d6452f;
+    --ink: #0a1a23;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--night);
+    color: var(--foam);
+    font-family: 'Archivo', 'Helvetica Neue', Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 20px;
+    padding: 20px;
+    max-width: 1280px;
+    margin: 0 auto;
+    align-items: start;
+  }
+
+  /* Scene */
+  .stage {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #07131c;
+    isolation: isolate;
+  }
+  .stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .title {
+    position: absolute;
+    left: clamp(14px, 3vw, 28px);
+    top: clamp(12px, 2.6vw, 24px);
+    z-index: 2;
+    pointer-events: none;
+  }
+  .title h1 {
+    margin: 0;
+    font-size: clamp(1.5rem, 4.2vw, 2.8rem);
+    font-weight: 800;
+    font-stretch: 125%;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .title p {
+    margin: 0.55rem 0 0;
+    font-size: clamp(0.85rem, 1.6vw, 1rem);
+    font-stretch: 90%;
+    opacity: 0.8;
+  }
+
+  .wave { animation: drift var(--dur) linear infinite; }
+  @keyframes drift { to { transform: translateX(calc(var(--wl) * -1px)); } }
+
+  #clouds { opacity: 0; transition: opacity 2.2s; }
+  #clouds.on { opacity: 1; }
+  .cloud { fill: #2a5568; opacity: 0.55; animation: cloud var(--dur) linear infinite; animation-delay: var(--delay); }
+  @keyframes cloud { from { transform: translateX(-280px); } to { transform: translateX(1080px); } }
+
+  .fog { opacity: 0; transition: opacity 3s ease-out; }
+  .fog.on { opacity: 1; transition: opacity 0.6s ease-in; }
+
+  #bell { transform-origin: 340px 401px; }
+
+  /* Splash */
+  .splash {
+    position: absolute; inset: 0; z-index: 5;
+    display: grid; place-content: center; justify-items: center; gap: 14px;
+    text-align: center; padding: 20px;
+    background: rgba(7, 19, 28, 0.72);
+    backdrop-filter: blur(3px);
+    transition: opacity 0.6s, visibility 0s;
+  }
+  .splash.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.6s, visibility 0s 0.6s; }
+  .splash p { margin: 0; opacity: 0.8; font-size: 0.95rem; }
+  .start {
+    appearance: none; border: 0; cursor: pointer;
+    font: inherit; font-weight: 800; font-stretch: 112%; font-size: 1.15rem;
+    padding: 16px 30px; border-radius: 999px;
+    background: linear-gradient(#ffd27a, var(--brass));
+    color: var(--ink);
+    box-shadow: 0 5px 0 #8a6118, 0 10px 22px rgba(0, 0, 0, 0.4);
+    transition: transform 0.06s, box-shadow 0.06s;
+  }
+  .start:hover { filter: brightness(1.05); }
+  .start:active { transform: translateY(4px); box-shadow: 0 1px 0 #8a6118, 0 4px 10px rgba(0, 0, 0, 0.4); }
+  .start:focus-visible, .key:focus-visible { outline: 3px solid var(--brass); outline-offset: 3px; }
+
+  /* Panel */
+  .panel {
+    background: var(--panel);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .keys { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .key {
+    appearance: none; border: 0; cursor: pointer;
+    position: relative;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 12px;
+    min-height: 88px; padding: 12px 14px 14px;
+    border-radius: 14px;
+    text-align: left; color: var(--foam);
+    font: inherit;
+    background: linear-gradient(#2b6379, #215266);
+    box-shadow: 0 5px 0 #0d2833, 0 8px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    transition: transform 0.06s, box-shadow 0.06s, background 0.2s;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .key:hover { background: linear-gradient(#32708a, #255a70); }
+  .key:active, .key.is-down {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #0d2833, 0 3px 6px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .key .row { display: flex; justify-content: space-between; align-items: center; }
+  .key strong { display: block; font-weight: 800; font-stretch: 108%; font-size: 1.05rem; }
+  .key small { display: block; margin-top: 2px; font-size: 0.78rem; line-height: 1.25; opacity: 0.75; }
+  .led {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #0d2833;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6);
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .key[aria-pressed="true"] .led, .key.lit .led {
+    background: var(--brass);
+    box-shadow: 0 0 10px 2px rgba(242, 184, 75, 0.7);
+  }
+  .key.horn[aria-pressed="true"] .led {
+    background: var(--signal);
+    box-shadow: 0 0 10px 2px rgba(214, 69, 47, 0.8);
+  }
+  kbd {
+    font: inherit; font-size: 0.75rem; font-weight: 600;
+    padding: 2px 7px; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25); color: rgba(226, 235, 230, 0.85);
+  }
+
+  .vol { display: flex; align-items: center; gap: 12px; font-weight: 600; font-stretch: 100%; }
+  .vol input { flex: 1; accent-color: var(--brass); }
+
+  .log {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; flex-direction: column; gap: 6px;
+    font-size: 0.88rem; min-height: 8.5em;
+  }
+  .log li { display: flex; gap: 10px; line-height: 1.3; animation: logIn 0.25s ease-out; }
+  .log li:nth-child(n+2) { opacity: 0.7; }
+  .log li:nth-child(n+4) { opacity: 0.4; }
+  .log time { flex: none; font-variant-numeric: tabular-nums; opacity: 0.6; }
+  @keyframes logIn { from { opacity: 0; transform: translateY(-4px); } }
+
+  @media (max-width: 900px) { .app { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .app { padding: 10px; gap: 12px; } .keys { gap: 10px; } }
+  @media (prefers-reduced-motion: reduce) {
+    .wave, .cloud { animation: none !important; }
+  }
+  /* ---------- Night shift additions ---------- */
+  .hud {
+    position: absolute;
+    top: clamp(12px, 2.6vw, 24px); right: clamp(14px, 3vw, 28px);
+    z-index: 3; text-align: right; pointer-events: none;
+    font-weight: 700; font-stretch: 110%;
+  }
+  .hud .clock { font-size: clamp(1.4rem, 3.4vw, 2.2rem); line-height: 1; font-variant-numeric: tabular-nums; }
+  .hud .stats { margin-top: 6px; font-size: 0.85rem; opacity: 0.85; font-variant-numeric: tabular-nums; }
+  .hud .warn { color: var(--signal); letter-spacing: 0.15em; }
+  .event {
+    position: absolute; left: 50%; top: 40%; transform: translateX(-50%);
+    z-index: 4; width: min(88%, 460px); padding: 14px 18px;
+    border-radius: var(--radius); border: 2px solid var(--brass);
+    background: rgba(7, 19, 28, 0.85); text-align: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.3s;
+  }
+  .event.on { opacity: 1; }
+  .event.danger { border-color: var(--signal); }
+  .event strong { display: block; font-weight: 800; font-stretch: 112%; font-size: clamp(1rem, 2.4vw, 1.25rem); }
+  .event .timer { display: block; margin-top: 6px; font-size: 0.9rem; opacity: 0.8; font-variant-numeric: tabular-nums; }
+  .end {
+    position: absolute; inset: 0; z-index: 6;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow-y: auto; gap: 12px;
+    text-align: center; padding: 20px; background: rgba(7, 19, 28, 0.9);
+  }
+  .end[hidden] { display: none; }
+  .end h2 { margin: 0; font-weight: 800; font-stretch: 125%; font-size: clamp(1.4rem, 4vw, 2.4rem); }
+  .end p { margin: 0; opacity: 0.85; max-width: 32ch; }
+  .end .pay { opacity: 1; font-weight: 700; color: var(--brass); }
+  .end h3 { margin: 6px 0 0; font-weight: 800; font-stretch: 112%; font-size: 1rem; color: var(--brass); }
+  .shop { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; width: min(100%, 560px); }
+  .shop-item {
+    appearance: none; border: 0; cursor: pointer; font: inherit; color: var(--foam); text-align: left;
+    display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px;
+    background: linear-gradient(#2b6379, #215266); box-shadow: 0 4px 0 #0d2833;
+  }
+  .shop-item:disabled { opacity: 0.45; cursor: default; }
+  .shop-item strong { font-weight: 800; font-stretch: 108%; }
+  .shop-item small { opacity: 0.8; font-size: 0.8rem; line-height: 1.25; }
+  .shop-item .cost { color: var(--brass); font-weight: 700; font-size: 0.85rem; }
+  .event.myth { border-color: #9b6bd6; box-shadow: 0 0 24px rgba(155, 107, 214, 0.45); }
+</style>
+</head>
+<body>
+<main class="app">
+
+  <section class="stage" id="stage">
+    <svg viewBox="0 0 800 600" role="img" aria-label="Animated night scene: a lighthouse on a rocky island with waves">
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#050f17"/>
+          <stop offset=".55" stop-color="#0f2b3b"/>
+          <stop offset=".8" stop-color="#1d4b5d"/>
+        </linearGradient>
+        <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#ffe9b0" stop-opacity=".95"/>
+          <stop offset=".5" stop-color="#f6c55a" stop-opacity=".32"/>
+          <stop offset="1" stop-color="#f2b84b" stop-opacity="0"/>
+        </linearGradient>
+        <radialGradient id="lampGlow">
+          <stop offset="0" stop-color="#fff2c9" stop-opacity=".95"/>
+          <stop offset=".35" stop-color="#f2b84b" stop-opacity=".45"/>
+          <stop offset="1" stop-color="#f2b84b" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="moonGlow">
+          <stop offset="0" stop-color="#cfe3e8" stop-opacity=".35"/>
+          <stop offset="1" stop-color="#cfe3e8" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="fogG" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#c3d3d5" stop-opacity="0"/>
+          <stop offset=".45" stop-color="#c3d3d5" stop-opacity=".45"/>
+          <stop offset="1" stop-color="#c3d3d5" stop-opacity=".85"/>
+        </linearGradient>
+        <clipPath id="towerClip"><polygon points="376,168 424,168 440,462 360,462"/></clipPath>
+      </defs>
+
+      <rect width="800" height="600" fill="url(#sky)"/>
+      <g id="stars"></g>
+      <circle cx="652" cy="96" r="72" fill="url(#moonGlow)"/>
+      <circle cx="652" cy="96" r="22" fill="#e6ece0" opacity=".92"/>
+
+      <g id="clouds">
+        <g class="cloud" style="--dur:70s;--delay:-24s"><ellipse cx="0" cy="190" rx="120" ry="9"/><ellipse cx="60" cy="184" rx="70" ry="6"/></g>
+        <g class="cloud" style="--dur:48s;--delay:-6s"><ellipse cx="0" cy="250" rx="150" ry="8"/><ellipse cx="-40" cy="244" rx="80" ry="5"/></g>
+        <g class="cloud" style="--dur:90s;--delay:-52s"><ellipse cx="0" cy="130" rx="100" ry="7"/><ellipse cx="50" cy="125" rx="60" ry="5"/></g>
+      </g>
+
+      <g id="beams" transform="translate(400 137)">
+        <circle id="glow" r="80" fill="url(#lampGlow)" opacity="0"/>
+        <polygon id="beamA" points="0,-4 440,-70 440,70 0,4" fill="url(#beamGrad)" opacity="0"/>
+        <polygon id="beamB" points="0,-4 440,-70 440,70 0,4" fill="url(#beamGrad)" opacity="0"/>
+      </g>
+
+      <g id="wavesBack"></g>
+
+      <!-- Rock, tower, bell -->
+      <polygon points="240,540 290,486 300,470 360,456 440,456 510,472 560,520 580,560 580,600 240,600" fill="#0b1a24" stroke="#1c3a4a" stroke-width="2"/>
+      <polygon points="376,168 424,168 440,462 360,462" fill="#e2ebe6"/>
+      <g clip-path="url(#towerClip)">
+        <rect x="350" y="228" width="100" height="58" fill="#d6452f"/>
+        <rect x="350" y="344" width="100" height="58" fill="#d6452f"/>
+        <polygon points="400,160 430,160 450,470 400,470" fill="#0a1a23" opacity=".2"/>
+      </g>
+      <rect x="394" y="300" width="12" height="20" rx="6" fill="#f2b84b" opacity=".85"/>
+      <path d="M391 462 V440 a9 9 0 0 1 18 0 V462 Z" fill="#0a1a23" opacity=".8"/>
+      <rect x="364" y="164" width="72" height="6" fill="#0a1a23"/>
+      <rect x="368" y="150" width="64" height="14" fill="none" stroke="#0a1a23" stroke-width="2"/>
+      <path d="M376 150V164M388 150V164M400 150V164M412 150V164M424 150V164" stroke="#0a1a23" stroke-width="2"/>
+      <rect x="383" y="124" width="34" height="26" fill="#0f2430" stroke="#0a1a23" stroke-width="3"/>
+      <rect id="lampCore" x="385" y="126" width="30" height="22" fill="#f2b84b" opacity="0"/>
+      <line x1="400" y1="124" x2="400" y2="150" stroke="#0a1a23" stroke-width="2"/>
+      <polygon points="378,124 422,124 400,100" fill="#0a1a23"/>
+      <circle cx="400" cy="96" r="4" fill="#0a1a23"/>
+
+      <rect x="313" y="398" width="5" height="72" fill="#0a1a23"/>
+      <rect x="313" y="396" width="42" height="5" fill="#0a1a23"/>
+      <g id="bell">
+        <line x1="340" y1="401" x2="340" y2="411" stroke="#0a1a23" stroke-width="2"/>
+        <path d="M327 430 Q327 414 340 412 Q353 414 353 430 Z" fill="#c9902f" stroke="#7a5614" stroke-width="1.5"/>
+        <circle cx="340" cy="432" r="3.2" fill="#7a5614"/>
+      </g>
+
+      <g id="wavesMid"></g>
+      <g id="wavesFront"></g>
+
+      <g id="fx"></g>
+      <g id="bolts"></g>
+      <g id="gulls"></g>
+      <rect id="fog" class="fog" width="800" height="600" fill="url(#fogG)"/>
+      <rect id="flash" width="800" height="600" fill="#dff1ff" opacity="0"/>
+    </svg>
+
+    <header class="title">
+      <h1>Skerry Point light</h1>
+      <p id="status">The lamp is off.</p>
+    </header>
+
+    <div class="splash" id="splash">
+      <button class="start" id="start" type="button">Start the night shift</button>
+      <p>This page plays sound. Check your volume first.</p>
+    </div>
+
+    <div class="hud" aria-live="off">
+      <div class="clock" id="clock">9:00 PM</div>
+      <div class="stats"><span id="score">Score 0</span> · <span id="handled">Handled 0</span></div>
+      <div class="stats warn" id="warnings"></div>
+      <div class="stats" id="purse"></div>
+    </div>
+
+    <div class="event" id="event" role="status" aria-live="assertive">
+      <strong id="eventText"></strong>
+      <span class="timer" id="eventTimer"></span>
+    </div>
+
+    <div class="end" id="end" hidden>
+      <h2>Shift over</h2>
+      <p id="endSummary"></p>
+      <p class="pay" id="pay"></p>
+      <h3>Keeper's shop</h3>
+      <div class="shop" id="shop"></div>
+      <button class="start" id="again" type="button">Start a new shift</button>
+    </div>
+  </section>
+
+  <aside class="panel" aria-label="Controls">
+    <div class="keys">
+      <button class="key" data-act="lamp" aria-pressed="false" aria-keyshortcuts="L">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>L</kbd></span>
+        <span><strong>Lamp</strong><small>Starts the beam</small></span>
+      </button>
+      <button class="key horn" data-act="horn" aria-pressed="false" aria-keyshortcuts="F">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>F</kbd></span>
+        <span><strong>Foghorn</strong><small>Hold to sound it</small></span>
+      </button>
+      <button class="key" data-act="bell" aria-keyshortcuts="B">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>B</kbd></span>
+        <span><strong>Bell</strong><small>One strike</small></span>
+      </button>
+      <button class="key" data-act="gulls" aria-keyshortcuts="G">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>G</kbd></span>
+        <span><strong>Gulls</strong><small>A few flyovers</small></span>
+      </button>
+      <button class="key" data-act="thunder" aria-keyshortcuts="T">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>T</kbd></span>
+        <span><strong>Thunder</strong><small>Flash, then rumble</small></span>
+      </button>
+      <button class="key" data-act="sea" aria-pressed="false" aria-keyshortcuts="S">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>S</kbd></span>
+        <span><strong>Waves</strong><small>Sea sound on or off</small></span>
+      </button>
+      <button class="key" data-act="wind" aria-pressed="false" aria-keyshortcuts="W">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>W</kbd></span>
+        <span><strong>Wind</strong><small>Gusts on or off</small></span>
+      </button>
+      <button class="key" data-act="mute" aria-pressed="false" aria-keyshortcuts="M">
+        <span class="row"><span class="led" aria-hidden="true"></span><kbd>M</kbd></span>
+        <span><strong>Mute</strong><small>Silences everything</small></span>
+      </button>
+    </div>
+
+    <label class="vol">Volume
+      <input id="volume" type="range" min="0" max="100" value="70">
+    </label>
+
+    <ol class="log" id="log" aria-live="polite" aria-label="Keeper's log"></ol>
+  </aside>
+
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = (s, r = document) => r.querySelector(s);
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const state = { started: false, lamp: false, sea: false, wind: false, muted: false, horn: false, volume: 0.7 };
+  const el = {
+    splash: $('#splash'), status: $('#status'), log: $('#log'),
+    fog: $('#fog'), flash: $('#flash'), clouds: $('#clouds'),
+    beams: $('#beams'), beamA: $('#beamA'), beamB: $('#beamB'), glow: $('#glow'), core: $('#lampCore'),
+    fx: $('#fx'), bolts: $('#bolts'), gulls: $('#gulls'), bell: $('#bell'), stars: $('#stars')
+  };
+  const btn = (act) => $(`[data-act="${act}"]`);
+
+  /* ---------- Scene setup ---------- */
+  for (let i = 0; i < 46; i++) {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', (Math.random() * 800).toFixed(1));
+    c.setAttribute('cy', (Math.random() * 340).toFixed(1));
+    c.setAttribute('r', (0.5 + Math.random() * 1.1).toFixed(2));
+    c.setAttribute('fill', '#e2ebe6');
+    c.setAttribute('opacity', (0.25 + Math.random() * 0.6).toFixed(2));
+    el.stars.appendChild(c);
+  }
+
+  function makeWave(parentId, { y, amp, wl, fill, dur, reverse }) {
+    const n = Math.ceil((800 + wl) / (wl / 2)) + 1;
+    let d = `M0 ${y} Q${wl / 4} ${y - amp} ${wl / 2} ${y}`;
+    for (let i = 2; i <= n; i++) d += ` T${(i * wl) / 2} ${y}`;
+    d += ` L${(n * wl) / 2} 600 L0 600 Z`;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', d);
+    p.setAttribute('fill', fill);
+    p.setAttribute('class', 'wave');
+    p.style.setProperty('--wl', wl);
+    p.style.setProperty('--dur', dur + 's');
+    if (reverse) p.style.animationDirection = 'reverse';
+    $(parentId).appendChild(p);
+  }
+  makeWave('#wavesBack',  { y: 482, amp: 10, wl: 160, fill: '#1b4d61', dur: 14 });
+  makeWave('#wavesMid',   { y: 512, amp: 14, wl: 220, fill: '#153f50', dur: 10, reverse: true });
+  makeWave('#wavesFront', { y: 548, amp: 18, wl: 300, fill: '#0f3140', dur: 7 });
+
+  /* ---------- Log ---------- */
+  function log(msg) {
+    const li = document.createElement('li');
+    const t = document.createElement('time');
+    t.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    li.append(t, document.createTextNode(msg));
+    el.log.prepend(li);
+    while (el.log.children.length > 6) el.log.lastChild.remove();
+  }
+
+  /* ---------- Audio (all sounds are synthesized, no files) ---------- */
+  let ctx = null, master = null, noiseBuf = null;
+
+  function ensureAudio() {
+    if (ctx) return true;
+    const A = window.AudioContext || window.webkitAudioContext;
+    if (!A) return false;
+    ctx = new A();
+    master = ctx.createGain();
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(comp);
+    comp.connect(ctx.destination);
+    const len = ctx.sampleRate * 2;
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    applyGain();
+    return true;
+  }
+  function applyGain() {
+    if (!ctx) return;
+    const v = state.muted ? 0 : Math.pow(state.volume, 2) * 0.9;
+    master.gain.setTargetAtTime(v, ctx.currentTime, 0.03);
+  }
+
+  function blip({ type = 'square', f0 = 200, f1 = 60, dur = 0.08, gain = 0.1, when = 0 }) {
+    if (!ctx) return;
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(master);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  function noise({ dur = 0.2, gain = 0.2, type = 'lowpass', freq = 800, freqEnd = null, q = 0.7, attack = 0.005, when = 0 }) {
+    if (!ctx) return;
+    const t = ctx.currentTime + when;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf; src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(freq, t);
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(master);
+    src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
+  }
+
+  const sfx = {
+    tick() { if (ctx) blip({ type: 'sine', f0: 1500, f1: 1300, dur: 0.03, gain: 0.012 }); },
+    press() {
+      blip({ type: 'square', f0: 240, f1: 80, dur: 0.06, gain: 0.07 });
+      noise({ dur: 0.03, gain: 0.08, type: 'highpass', freq: 2500, attack: 0.002 });
+    },
+    on()  { this.press(); blip({ type: 'sine', f0: 520, f1: 880, dur: 0.1, gain: 0.05, when: 0.04 }); },
+    off() { this.press(); blip({ type: 'sine', f0: 880, f1: 440, dur: 0.1, gain: 0.05, when: 0.04 }); },
+    thud() {
+      blip({ type: 'sine', f0: 120, f1: 40, dur: 0.3, gain: 0.3 });
+      noise({ dur: 0.18, gain: 0.2, type: 'lowpass', freq: 400, attack: 0.005 });
+    },
+    whoosh() { noise({ dur: 1.1, gain: 0.07, type: 'bandpass', freq: 220, freqEnd: 500, q: 0.8, attack: 0.4 }); }
+  };
+
+  function startHum() {
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 1.6);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260;
+    const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 55;
+    const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 110.6;
+    o1.connect(lp); o2.connect(lp); lp.connect(g).connect(master);
+    o1.start(t); o2.start(t);
+    blip({ type: 'sine', f0: 70, f1: 340, dur: 1.5, gain: 0.03 });
+    return {
+      stop() {
+        const n = ctx.currentTime;
+        g.gain.cancelScheduledValues(n);
+        g.gain.setValueAtTime(0.05, n);
+        g.gain.exponentialRampToValueAtTime(0.0001, n + 1);
+        o1.stop(n + 1.1); o2.stop(n + 1.1);
+        blip({ type: 'sine', f0: 300, f1: 60, dur: 1.4, gain: 0.025 });
+      }
+    };
+  }
+
+  function startHorn() {
+    const t = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.14);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = 2;
+    const oscs = [['sawtooth', 58, 1], ['square', 87.3, 0.45], ['sawtooth', 116.4, 0.5]].map(([type, f, a]) => {
+      const o = ctx.createOscillator(); o.type = type;
+      o.frequency.setValueAtTime(f * 1.14, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.5);
+      const og = ctx.createGain(); og.gain.value = a;
+      o.connect(og).connect(lp); o.start(t);
+      return o;
+    });
+    lp.connect(g).connect(master);
+    return {
+      stop() {
+        const n = ctx.currentTime;
+        g.gain.cancelScheduledValues(n);
+        g.gain.setValueAtTime(0.16, n);
+        g.gain.exponentialRampToValueAtTime(0.0001, n + 0.9);
+        oscs.forEach(o => o.stop(n + 1));
+      }
+    };
+  }
+
+  function startLoop({ layers, fadeIn = 2 }) {
+    const t = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(1, t + fadeIn);
+    out.connect(master);
+    const nodes = [];
+    layers.forEach(L => {
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = L.type; f.frequency.value = L.freq; f.Q.value = L.q || 0.7;
+      const g = ctx.createGain(); g.gain.value = L.base;
+      const lfo = ctx.createOscillator(); lfo.frequency.value = L.rate;
+      const lg = ctx.createGain(); lg.gain.value = L.depth;
+      lfo.connect(lg).connect(g.gain);
+      if (L.freqDepth) {
+        const fg = ctx.createGain(); fg.gain.value = L.freqDepth;
+        lfo.connect(fg).connect(f.frequency);
+      }
+      src.connect(f).connect(g).connect(out);
+      src.start(t, Math.random()); lfo.start(t);
+      nodes.push(src, lfo);
+    });
+    return {
+      stop() {
+        const n = ctx.currentTime;
+        out.gain.setTargetAtTime(0.0001, n, 0.5);
+        nodes.forEach(x => x.stop(n + 3));
+      }
+    };
+  }
+  const startSea = () => startLoop({ layers: [
+    { type: 'lowpass',  freq: 520,  base: 0.09, depth: 0.07,  rate: 0.11 },
+    { type: 'bandpass', freq: 2200, q: 0.4, base: 0.02, depth: 0.018, rate: 0.09 }
+  ] });
+  const startWind = () => startLoop({ fadeIn: 3, layers: [
+    { type: 'bandpass', freq: 650, q: 0.9, base: 0.05, depth: 0.035, rate: 0.09, freqDepth: 280 }
+  ] });
+
+  function bellSound() {
+    const base = 262, t = ctx.currentTime;
+    [[1, 0.5, 3.2], [1.005, 0.3, 3.0], [2.01, 0.28, 2.4], [2.76, 0.22, 1.8], [4.1, 0.14, 1.2], [5.43, 0.1, 0.9], [8.2, 0.05, 0.5]]
+      .forEach(([m, a, d]) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.value = base * m;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(a * 0.35, t + 0.004);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+        o.connect(g).connect(master);
+        o.start(t); o.stop(t + d + 0.05);
+      });
+    noise({ dur: 0.04, gain: 0.12, type: 'highpass', freq: 3000, attack: 0.002 });
+  }
+
+  function gullCall(when) {
+    const t = ctx.currentTime + when;
+    const o = ctx.createOscillator(); o.type = 'sawtooth';
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2100; bp.Q.value = 2.5;
+    const g = ctx.createGain();
+    const f0 = 1500 + Math.random() * 300;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f0 * 1.55, t + 0.11);
+    o.frequency.exponentialRampToValueAtTime(f0 * 0.9, t + 0.42);
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 26;
+    const lg = ctx.createGain(); lg.gain.value = 70;
+    lfo.connect(lg).connect(o.frequency);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.09, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+    o.connect(bp).connect(g).connect(master);
+    o.start(t); lfo.start(t); o.stop(t + 0.5); lfo.stop(t + 0.5);
+  }
+
+  /* ---------- Visual effects ---------- */
+  function ring() {
+    const c = document.createElementNS(NS, 'circle');
+    c.setAttribute('cx', 400); c.setAttribute('cy', 137); c.setAttribute('r', 100);
+    c.setAttribute('fill', 'none'); c.setAttribute('stroke', '#e2ebe6'); c.setAttribute('stroke-width', 2);
+    c.setAttribute('vector-effect', 'non-scaling-stroke');
+    c.style.transformOrigin = '400px 137px';
+    el.fx.appendChild(c);
+    c.animate(
+      [{ transform: 'scale(.2)', opacity: 0.55 }, { transform: 'scale(4.2)', opacity: 0 }],
+      { duration: 2200, easing: 'ease-out' }
+    ).onfinish = () => c.remove();
+  }
+
+  function flyGull(delay) {
+    const g = document.createElementNS(NS, 'g');
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', 'M-15 2 Q-8 -9 0 1 Q8 -9 15 2');
+    p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#e2ebe6');
+    p.setAttribute('stroke-width', 2.6); p.setAttribute('stroke-linecap', 'round'); p.setAttribute('stroke-linejoin', 'round');
+    g.appendChild(p); el.gulls.appendChild(g);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const x0 = dir > 0 ? -40 : 840, x1 = dir > 0 ? 840 : -40;
+    const y0 = 60 + Math.random() * 150, s = 0.8 + Math.random() * 0.6;
+    const frames = [0, 0.25, 0.5, 0.75, 1].map(k => ({
+      transform: `translate(${x0 + (x1 - x0) * k}px, ${y0 + (Math.random() - 0.5) * 36 - k * 25}px) scale(${s})`
+    }));
+    g.animate(frames, { duration: 5000 + Math.random() * 2500, delay, fill: 'backwards', easing: 'linear' })
+      .onfinish = () => g.remove();
+    p.animate(
+      [{ transform: 'scaleY(1)' }, { transform: 'scaleY(-0.7)' }],
+      { duration: 280 + Math.random() * 120, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' }
+    );
+  }
+
+  function bolt() {
+    let x = 140 + Math.random() * 520, y = 0;
+    const pts = [[x, y]];
+    while (y < 400) { y += 35 + Math.random() * 35; x += (Math.random() - 0.5) * 80; pts.push([x, Math.min(y, 430)]); }
+    const d = 'M' + pts.map(p => p[0].toFixed(0) + ' ' + p[1].toFixed(0)).join(' L');
+    const g = document.createElementNS(NS, 'g');
+    [['#dff1ff', 9, 0.25], ['#f4fbff', 2.5, 1]].forEach(([stroke, w, o]) => {
+      const p = document.createElementNS(NS, 'path');
+      p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', stroke);
+      p.setAttribute('stroke-width', w); p.setAttribute('stroke-linejoin', 'round'); p.setAttribute('opacity', o);
+      g.appendChild(p);
+    });
+    el.bolts.appendChild(g);
+    g.animate([{ opacity: 1 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: reduceMotion ? 300 : 520 })
+      .onfinish = () => g.remove();
+  }
+
+  function flashScreen() {
+    const frames = reduceMotion
+      ? [{ opacity: 0 }, { opacity: 0.2 }, { opacity: 0 }]
+      : [{ opacity: 0 }, { opacity: 0.85, offset: 0.06 }, { opacity: 0.1, offset: 0.2 }, { opacity: 0.6, offset: 0.3 }, { opacity: 0 }];
+    el.flash.animate(frames, { duration: reduceMotion ? 900 : 700 });
+  }
+
+  /* ---------- Beam animation ---------- */
+  let theta = 0.5, omega = 0, level = 0, last = performance.now(), prevSign = Math.sign(Math.cos(theta));
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000); last = t;
+    omega += ((state.lamp ? (Math.PI * 2) / 9 : 0) - omega) * (1 - Math.exp(-dt * 0.7));
+    level += ((state.lamp ? 1 : 0) - level) * (1 - Math.exp(-dt * 1.4));
+    theta += omega * dt;
+    const c = Math.cos(theta), s = Math.sign(c), a = Math.abs(c);
+    if (s !== prevSign && level > 0.3 && ctx && !state.muted) sfx.whoosh();
+    prevSign = s;
+    el.beamA.setAttribute('transform', `scale(${c.toFixed(3)} 1)`);
+    el.beamB.setAttribute('transform', `scale(${(-c).toFixed(3)} 1)`);
+    const bo = (level * (0.25 + 0.75 * a)).toFixed(3);
+    el.beamA.setAttribute('opacity', bo);
+    el.beamB.setAttribute('opacity', bo);
+    el.glow.setAttribute('opacity', (level * (0.45 + 0.55 * (1 - a))).toFixed(3));
+    el.core.setAttribute('opacity', level.toFixed(3));
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  /* ---------- Actions ---------- */
+  let humH = null, seaH = null, windH = null, hornH = null, ringTimer = null;
+
+  function setPressed(act, on) { btn(act).setAttribute('aria-pressed', String(on)); }
+  function lit(act) {
+    const b = btn(act);
+    b.classList.add('lit');
+    setTimeout(() => b.classList.remove('lit'), 350);
+  }
+
+  function setLamp(on) {
+    state.lamp = on; setPressed('lamp', on);
+    el.status.textContent = on ? 'The lamp is turning.' : 'The lamp is off.';
+    if (ctx) {
+      on ? sfx.on() : sfx.off();
+      if (on) humH = startHum(); else if (humH) { humH.stop(); humH = null; }
+    }
+    log(on ? 'Lamp lit. The beam is picking up speed.' : 'Lamp out. The beam slows to a stop.');
+  }
+
+  function setSea(on, quiet) {
+    state.sea = on; setPressed('sea', on);
+    if (!ctx) return;
+    if (on) seaH = startSea(); else if (seaH) { seaH.stop(); seaH = null; }
+    if (!quiet) { on ? sfx.on() : sfx.off(); }
+    log(on ? 'Waves audible against the rocks.' : 'Waves muted.');
+  }
+
+  function setWind(on) {
+    state.wind = on; setPressed('wind', on);
+    el.clouds.classList.toggle('on', on);
+    if (ctx) {
+      on ? sfx.on() : sfx.off();
+      if (on) windH = startWind(); else if (windH) { windH.stop(); windH = null; }
+    }
+    log(on ? 'Wind rising from the west.' : 'Wind drops.');
+  }
+
+  function hornOn() {
+    if (state.horn || !state.started) return;
+    state.horn = true; setPressed('horn', true);
+    if (ctx) hornH = startHorn();
+    el.fog.classList.add('on');
+    ring(); ringTimer = setInterval(ring, 650);
+    log('Foghorn sounding.');
+  }
+  function hornOff() {
+    if (!state.horn) return;
+    state.horn = false; setPressed('horn', false);
+    if (hornH) { hornH.stop(); hornH = null; }
+    el.fog.classList.remove('on');
+    clearInterval(ringTimer);
+  }
+
+  function doBell() {
+    sfx.press(); bellSound(); lit('bell');
+    el.bell.animate([
+      { transform: 'rotate(0deg)' },
+      { transform: 'rotate(24deg)', offset: 0.12 },
+      { transform: 'rotate(-19deg)', offset: 0.32 },
+      { transform: 'rotate(12deg)', offset: 0.52 },
+      { transform: 'rotate(-6deg)', offset: 0.74 },
+      { transform: 'rotate(0deg)' }
+    ], { duration: 2600, easing: 'ease-out' });
+    log('Bell struck.');
+  }
+
+  function doGulls() {
+    sfx.press(); lit('gulls');
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      flyGull(i * 350 + Math.random() * 200);
+      gullCall(0.05 + i * 0.4 + Math.random() * 0.15);
+    }
+    log('Gulls overhead.');
+  }
+
+  function doThunder() {
+    lit('thunder');
+    bolt(); flashScreen();
+    if (ctx) {
+      noise({ dur: 0.18, gain: 0.28, type: 'highpass', freq: 1800, attack: 0.003 });
+      noise({ dur: 0.12, gain: 0.2, type: 'highpass', freq: 2500, attack: 0.003, when: 0.14 });
+      const delay = 0.5 + Math.random() * 0.5;
+      noise({ dur: 3.6, gain: 0.55, type: 'lowpass', freq: 320, freqEnd: 55, q: 0.9, attack: 0.5, when: delay });
+      noise({ dur: 2.2, gain: 0.25, type: 'lowpass', freq: 140, freqEnd: 50, attack: 0.3, when: delay + 0.3 });
+    }
+    log('Lightning. Counting the seconds.');
+  }
+
+  function doMute() {
+    state.muted = !state.muted; setPressed('mute', state.muted);
+    applyGain();
+    if (!state.muted) sfx.on();
+    log(state.muted ? 'Sound muted.' : 'Sound on.');
+  }
+
+  const actions = {
+    lamp: () => setLamp(!state.lamp),
+    bell: doBell, gulls: doGulls, thunder: doThunder,
+    sea: () => setSea(!state.sea),
+    wind: () => setWind(!state.wind),
+    mute: doMute
+  };
+
+  function begin(withSea) {
+    if (state.started) return;
+    ensureAudio();
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+    state.started = true;
+    el.splash.classList.add('is-hidden');
+    el.splash.inert = true;
+    sfx.thud();
+    log('Night shift started.');
+    if (withSea) setSea(true, true);
+  }
+
+  function run(act) {
+    begin(false);
+    if (actions[act]) actions[act]();
+  }
+
+  /* ---------- Wiring ---------- */
+  $('#start').addEventListener('click', () => { begin(true); btn('lamp').focus({ preventScroll: true }); });
+
+  document.querySelectorAll('.key').forEach(b => {
+    const act = b.dataset.act;
+    b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && state.started) sfx.tick(); });
+    if (act !== 'horn') b.addEventListener('click', () => run(act));
+  });
+
+  const hornBtn = btn('horn');
+  hornBtn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (hornBtn.setPointerCapture) hornBtn.setPointerCapture(e.pointerId);
+    begin(false); hornOn();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => hornBtn.addEventListener(ev, hornOff));
+  hornBtn.addEventListener('contextmenu', e => e.preventDefault());
+  hornBtn.addEventListener('keydown', e => {
+    if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); begin(false); hornOn(); }
+  });
+  hornBtn.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') hornOff(); });
+  window.addEventListener('blur', hornOff);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hornOff(); });
+
+  $('#volume').addEventListener('input', e => { state.volume = e.target.value / 100; applyGain(); });
+
+  const keyMap = { l: 'lamp', f: 'horn', b: 'bell', g: 'gulls', t: 'thunder', s: 'sea', w: 'wind', m: 'mute' };
+  window.addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const act = keyMap[e.key.toLowerCase()];
+    if (!act) return;
+    const b = btn(act);
+    b.classList.add('is-down');
+    if (act === 'horn') { begin(false); hornOn(); }
+    else { run(act); setTimeout(() => b.classList.remove('is-down'), 140); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key.toLowerCase() === 'f') { hornOff(); btn('horn').classList.remove('is-down'); }
+  });
+})();
+
+/* ---------- Night shift layer (sits on top of the sandbox above) ---------- */
+(() => {
+  'use strict';
+  const SHIFT_SECONDS = 360;          // real seconds for the whole shift
+  const GAME_MIN_PER_SEC = 1.5;       // 9 PM to 6 AM in 6 minutes
+  const START_MIN = 21 * 60;
+  const BASE_WARNINGS = 3;
+  const BASE_WINDOW = 15;             // seconds to answer each event
+  const MYTH_CHANCE = 0.25;
+  const SAVE_KEY = 'skerry-point-night-shift';
+  const $ = id => document.getElementById(id);
+  const btnEl = act => document.querySelector(`[data-act="${act}"]`);
+  const lampOn = () => btnEl('lamp').getAttribute('aria-pressed') === 'true';
+
+  const ui = {
+    clock: $('clock'), score: $('score'), handled: $('handled'), warnings: $('warnings'), purse: $('purse'),
+    event: $('event'), eventText: $('eventText'), eventTimer: $('eventTimer'),
+    end: $('end'), endSummary: $('endSummary'), pay: $('pay'), shop: $('shop'),
+    again: $('again'), log: $('log')
+  };
+
+  /* ---------- Events ---------- */
+  // act: which button answers it. instant: met at any moment. atDeadline: checked when time runs out.
+  const TASKS = {
+    lamp:    { act: null, instant: lampOn, text: 'The lamp has gone out. Relight it now.',
+               label: 'Relit the lamp', miss: 'the lamp stayed dark',
+               canSpawn: () => !lampOn() },
+    horn:    { act: 'horn', text: 'Fog rolling in. Sound the foghorn!',
+               label: 'Sounded the foghorn', miss: 'the fog went unannounced',
+               canSpawn: () => true },
+    bell:    { act: 'bell', text: 'Ship in the dark. Ring the bell!',
+               label: 'Rang the bell', miss: 'the ship got no warning',
+               canSpawn: () => true },
+    kraken:  { myth: true, act: 'horn', bonus: 30, penalty: 10,
+               text: 'Tentacles on the rocks. Sound the foghorn to drive it off!',
+               label: 'Drove off the kraken', miss: 'the kraken took a boat',
+               canSpawn: () => true },
+    siren:   { myth: true, act: 'bell', bonus: 30, penalty: 10,
+               text: 'A voice sings from the rocks. Ring the bell to drown it out!',
+               label: 'Drowned out the siren', miss: 'a sailor followed the song',
+               canSpawn: () => true },
+    cthulhu: { myth: true, act: null, bonus: 40, penalty: 15,
+               atDeadline: () => !lampOn(),
+               text: 'Something vast stirs beneath the swell. Put the lamp OUT so it cannot see us!',
+               label: 'Hid from Cthulhu', miss: 'the lamp drew Cthulhu up from the deep',
+               canSpawn: () => lampOn() }
+  };
+
+  /* ---------- Shop ---------- */
+  const PERKS = {
+    steady: { name: 'Steady Hands', cost: 40, desc: '+5 seconds to answer every event.' },
+    ward:   { name: 'Sea Ward Charm', cost: 60, desc: 'One extra warning before the shift ends early.' },
+    pay:    { name: 'Union Pay', cost: 50, desc: '+20% wages at the end of every shift.' },
+    seal:   { name: 'Elder Sign', cost: 120, desc: 'Blocks the penalty from the first mythic event you miss each shift.' }
+  };
+
+  /* ---------- Savings (kept in this browser, if it allows storage) ---------- */
+  function load() {
+    try {
+      const d = JSON.parse(localStorage.getItem(SAVE_KEY));
+      if (d && typeof d.coins === 'number' && Array.isArray(d.owned)) return d;
+    } catch (e) { /* no storage: start fresh */ }
+    return { coins: 0, owned: [] };
+  }
+  function persist() {
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ }
+  }
+  const save = load();
+  const owned = id => save.owned.includes(id);
+
+  /* ---------- Shift state ---------- */
+  let running = false, elapsed = 0, lastNow = 0;
+  let score = 0, handled = 0, misses = 0, mythWins = 0, mythPay = 0;
+  let warnLimit = BASE_WARNINGS, windowLen = BASE_WINDOW, sealCharge = 0;
+  let current = null, nextAt = 0, lastId = null, timerId = null;
+
+  function addLog(msg) {
+    const li = document.createElement('li');
+    const t = document.createElement('time');
+    t.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    li.append(t, document.createTextNode(msg));
+    ui.log.prepend(li);
+  }
+
+  function renderHud() {
+    const total = (START_MIN + elapsed * GAME_MIN_PER_SEC) % 1440;
+    const h24 = Math.floor(total / 60), m = Math.floor(total % 60);
+    const h12 = ((h24 + 11) % 12) + 1;
+    ui.clock.textContent = `${h12}:${String(m).padStart(2, '0')} ${h24 >= 12 ? 'PM' : 'AM'}`;
+    ui.score.textContent = `Score ${score}`;
+    ui.handled.textContent = `Handled ${handled}`;
+    ui.warnings.textContent = 'Warnings ' + '●'.repeat(misses) + '○'.repeat(Math.max(0, warnLimit - misses));
+    ui.purse.textContent = `Purse ${save.coins} coins`;
+  }
+
+  function spawn() {
+    const wantMyth = Math.random() < MYTH_CHANCE;
+    const ok = id => id !== lastId && TASKS[id].canSpawn();
+    let pool = Object.keys(TASKS).filter(id => ok(id) && !!TASKS[id].myth === wantMyth);
+    if (!pool.length) pool = Object.keys(TASKS).filter(ok);
+    if (!pool.length) { nextAt = elapsed + 3; return; }
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    const t = TASKS[id];
+    current = { id, deadline: elapsed + windowLen };
+    ui.eventText.textContent = (t.myth ? 'MYTHIC SIGHTING. ' : '') + t.text;
+    ui.event.classList.toggle('myth', !!t.myth);
+    ui.event.classList.remove('danger');
+    ui.event.classList.add('on');
+    addLog((t.myth ? 'Mythic sighting: ' : 'Event: ') + t.text);
+  }
+
+  function resolve(success) {
+    if (!current) return;
+    const id = current.id, t = TASKS[id];
+    if (success) {
+      score += 10; handled++;
+      if (t.myth) { mythWins++; mythPay += t.bonus; }
+      addLog(`Handled: ${t.label}. +10`);
+    } else if (t.myth && sealCharge > 0) {
+      sealCharge--;
+      addLog('Elder Sign held. The mythic penalty is blocked.');
+    } else {
+      const p = t.penalty || 5;
+      score -= p; misses++;
+      addLog(`Missed: ${t.miss}. -${p}`);
+      ui.event.classList.add('danger');
+    }
+    current = null; lastId = id;
+    ui.event.classList.remove('on');
+    nextAt = elapsed + 6 + Math.random() * 8;
+    renderHud();
+    if (misses >= warnLimit) endShift(false);
+  }
+
+  // Answer the active event if the action just taken is the one it asks for
+  function answer(act) {
+    if (running && current && TASKS[current.id].act === act) resolve(true);
+  }
+
+  function endShift(timeUp) {
+    running = false;
+    clearInterval(timerId);
+    ui.event.classList.remove('on');
+
+    let wages = handled * 10 + mythPay + Math.max(0, score) / 2;
+    if (!timeUp) wages *= 0.5;
+    if (owned('pay')) wages *= 1.2;
+    wages = Math.round(wages);
+    save.coins += wages; persist();
+
+    ui.endSummary.textContent = (timeUp ? 'Dawn is here. ' : 'Three warnings and the shift ends early. ') +
+      `Final score ${score}. Handled ${handled} events, missed ${misses}.` +
+      (timeUp ? '' : ' Early finish pays half.');
+    ui.pay.textContent = `Wages: +${wages} coins. Purse: ${save.coins} coins.`;
+    renderShop();
+    ui.end.hidden = false;
+    renderHud();
+  }
+
+  function renderShop() {
+    ui.shop.textContent = '';
+    Object.entries(PERKS).forEach(([id, p]) => {
+      const have = owned(id);
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'shop-item';
+      b.disabled = have || save.coins < p.cost;
+      const name = document.createElement('strong'); name.textContent = p.name;
+      const desc = document.createElement('small'); desc.textContent = p.desc;
+      const cost = document.createElement('span'); cost.className = 'cost';
+      cost.textContent = have ? 'Owned' : `${p.cost} coins`;
+      b.append(name, desc, cost);
+      b.addEventListener('click', () => buy(id));
+      ui.shop.appendChild(b);
+    });
+  }
+
+  function buy(id) {
+    const p = PERKS[id];
+    if (owned(id) || save.coins < p.cost) return;
+    save.coins -= p.cost; save.owned.push(id); persist();
+    ui.pay.textContent = `Purse: ${save.coins} coins.`;
+    renderShop(); renderHud();
+  }
+
+  function tick() {
+    const now = performance.now();
+    elapsed += (now - lastNow) / 1000; lastNow = now;
+    if (elapsed >= SHIFT_SECONDS) { endShift(true); return; }
+
+    if (current) {
+      const t = TASKS[current.id];
+      if (t.instant && t.instant()) resolve(true);
+      else if (elapsed >= current.deadline) resolve(t.atDeadline ? t.atDeadline() : false);
+      else ui.eventTimer.textContent = `${Math.max(0, Math.ceil(current.deadline - elapsed))} s to respond`;
+    } else if (elapsed >= nextAt) {
+      spawn();
+    }
+    renderHud();
+  }
+
+  function startShift() {
+    if (running) return;
+    running = true;
+    elapsed = 0; score = 0; handled = 0; misses = 0; mythWins = 0; mythPay = 0;
+    current = null; lastId = null; nextAt = 6;
+    warnLimit = BASE_WARNINGS + (owned('ward') ? 1 : 0);
+    windowLen = BASE_WINDOW + (owned('steady') ? 5 : 0);
+    sealCharge = owned('seal') ? 1 : 0;
+    ui.event.classList.remove('on', 'danger', 'myth');
+    ui.end.hidden = true;
+    lastNow = performance.now();
+    addLog('Shift clock running. Dawn is at 6 AM.');
+    clearInterval(timerId);
+    timerId = setInterval(tick, 200);
+    renderHud();
+  }
+
+  // Start when the splash is dismissed (by the button or by any key)
+  new MutationObserver(() => {
+    if ($('splash').classList.contains('is-hidden')) startShift();
+  }).observe($('splash'), { attributes: true, attributeFilter: ['class'] });
+
+  // Foghorn: answers horn events; sounding it with no event costs points
+  new MutationObserver(() => {
+    if (btnEl('horn').getAttribute('aria-pressed') !== 'true' || !running) return;
+    if (current && TASKS[current.id].act === 'horn') { resolve(true); return; }
+    score -= 3; addLog('Foghorn sounded with no event. -3'); renderHud();
+  }).observe(btnEl('horn'), { attributes: true, attributeFilter: ['aria-pressed'] });
+
+  // Bell: answers bell events, by click or by the B key
+  document.addEventListener('click', e => {
+    if (e.target.closest && e.target.closest('[data-act="bell"]')) answer('bell');
+  });
+  window.addEventListener('keydown', e => {
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && e.key.toLowerCase() === 'b') answer('bell');
+  });
+
+  // New shift without reloading: switch off the sandbox lights and sound, then start again
+  ui.again.addEventListener('click', () => {
+    ['lamp', 'sea', 'wind'].forEach(a => { if (btnEl(a).getAttribute('aria-pressed') === 'true') btnEl(a).click(); });
+    startShift();
+  });
+
+  renderHud();
+  renderShop();
+})();
+</script>
+</body>
+</html>
